@@ -17,3 +17,13 @@
   - `POST /ingress/validate_session` mit `{session}` jede Minute, solange die Karte eingehängt ist; schlägt das fehl, wird eine neue Sitzung geöffnet
 - Beim Aushängen (anderer Tab) stoppt sie Timer und entfernt den iframe; beim Einhängen startet sie neu.
 - `test/test_karte.js` spielt diese Abläufe mit Attrappen durch: `node test/test_karte.js peBs-app-seite-card.js` (läuft auch in der Action „Prüfen“).
+
+## Veröffentlichung: Lizenz, Haftungsausschluss, keine echten Daten
+
+Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgelegt):
+
+- Lizenz MIT (Datei `LICENSE`). Die README endet mit dem Abschnitt „Haftungsausschluss“ (privates Hobbyprojekt,
+  kostenlos und ohne Gewähr, Nutzung auf eigene Gefahr, darunter eine englische Zeile) – beim Überarbeiten der
+  README stehen lassen.
+- Tests, Beispiele und Kommentare nur mit erfundenen Namen und Orten (z. B. „Musterstadt“): keine echten Namen,
+  Adressen, Koordinaten, Kennzeichen, Vertrags- oder Versichertennummern, Zugangsdaten oder Messwerte.
