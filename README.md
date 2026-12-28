@@ -16,7 +16,7 @@ and no need for the app's sidebar entry. German user interface.*
 ## Installation
 
 1. **Einstellungen → Marketplace → Über Link hinzufügen** und
-   `https://github.com/bryce2071/peBs-app-seite-card` eintragen (Typ *Dashboard*), dann **peBs App-Seite**
+   `https://github.com/bryce2071/peBs-ha-app-seite-card` eintragen (Typ *Dashboard*), dann **peBs App-Seite**
    herunterladen. Die Ressource trägt der Marketplace selbst ein.
 2. Browser bzw. App einmal neu laden. Danach steht „peBs App-Seite“ in der Kartenauswahl.
 
