@@ -51,6 +51,9 @@ cards:
 
 ## Hinweise
 
+- Braucht Home Assistant 2026.12 oder neuer.
+- Funktioniert auch für Benutzer ohne Administratorrechte, wenn die App selbst dafür freigegeben ist
+  (`panel_admin: false` in der App, z. B. bei evcc). Sonst zeigt die Karte „nur für Administratoren freigegeben“.
 - In einer Panel-Ansicht füllt die Karte die ganze Fläche unter der Kopfzeile, in anderen Ansichten den
   Platz bis zum unteren Bildschirmrand.
 - Solange die Karte zu sehen ist, bestätigt sie die Ingress-Sitzung jede Minute; kommt die Handy-App aus

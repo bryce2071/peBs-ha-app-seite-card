@@ -13,10 +13,14 @@
 
 ## Wie die Karte arbeitet
 
-- Sie nutzt dieselben Aufrufe wie die Ingress-Seite von Home Assistant, alle über `hass.callWS` mit `type: "supervisor/api"`:
-  - `GET /addons/<slug>/info` → `ingress_url`, `state`, `name`
-  - `POST /ingress/session` → Sitzung; die Karte setzt sie als Cookie `ingress_session` (Pfad `/api/hassio_ingress/`, `SameSite=Strict`, bei https `Secure`)
-  - `POST /ingress/validate_session` mit `{session}` jede Minute, solange die Karte eingehängt ist; schlägt das fehl, wird eine neue Sitzung geöffnet
+- Sie nutzt dieselben Aufrufe wie die App-Seite von Home Assistant, alle über `hass.callWS` (seit 1.0.1):
+  - `supervisor/ingress/info` mit `{slug}` → `ingress_url` (leer = keine Weboberfläche), `state`, `name`
+  - `supervisor/ingress/session` mit `{slug}` → Sitzung; die Karte setzt sie als Cookie `ingress_session` (Pfad `/api/hassio_ingress/`, `SameSite=Strict`, bei https `Secure`)
+  - `supervisor/ingress/validate_session` mit `{session}` jede Minute, solange die Karte eingehängt ist; schlägt das fehl, wird eine neue Sitzung geöffnet
+- Bis 1.0.0 lief das über `supervisor/api`; das dürfen seit Home Assistant 2026.12 nur noch Administratoren. Die neuen Befehle
+  gibt es erst ab 2026.12 (deshalb `homeassistant` in `hacs.json`). Ohne Administratorrechte erlaubt Home Assistant sie nur
+  für Apps mit `panel_admin: false`; sonst kommt der Fehler `unauthorized` → Hinweis ohne neuen Versuch.
+- Über HA-MCP lassen sich `supervisor/…`-Befehle nicht testen (immer `unauthorized`, auch als Administrator) – im Browser prüfen.
 - Beim Aushängen (anderer Tab) stoppt sie Timer und entfernt den iframe; beim Einhängen startet sie neu.
 - `test/test_karte.js` spielt diese Abläufe mit Attrappen durch: `node test/test_karte.js peBs-app-seite-card.js` (läuft auch in der Action „Prüfen“).
 

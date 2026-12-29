@@ -1,5 +1,5 @@
 /*
- * peBs App-Seite (pebs-app-seite-card) – Version 1.0.0
+ * peBs App-Seite (pebs-app-seite-card) – Version 1.0.1
  *
  * Zeigt die Weboberfläche einer Home-Assistant-App (z. B. evcc) als Karte,
  * am besten in einer Panel-Ansicht (ein Tab, der die ganze Fläche nutzt).
@@ -9,6 +9,8 @@
  * Die öffnet Home Assistant sonst nur, wenn man die App über ihren
  * Seitenleisten-Eintrag aufruft. Diese Karte öffnet die Sitzung selbst und hält
  * sie offen – genau so, wie Home Assistant es in der Seitenleiste macht.
+ * Das geht auch ohne Administratorrechte, wenn die App dafür freigegeben ist
+ * (Befehle supervisor/ingress/…, ab Home Assistant 2026.12).
  *
  * Beispiel:
  *   type: custom:pebs-app-seite-card
@@ -16,7 +18,7 @@
  *   pfad: ""             # optional: Unterseite innerhalb der App
  */
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const KARTEN_TYP = "pebs-app-seite-card";
 const HALTEN_ALLE_MS = 60 * 1000; // Home Assistant bestätigt die Sitzung ebenfalls jede Minute
 const NEUER_VERSUCH_MS = 10 * 1000;
@@ -103,9 +105,9 @@ class PebsAppSeiteCard extends HTMLElement {
     const lauf = ++this._lauf;
     this._zeigeHinweis("Wird geladen …");
     try {
-      const info = await this._supervisor("get", `/addons/${this._config.app}/info`);
+      const info = await this._ingress("info", { slug: this._config.app });
       if (lauf !== this._lauf) return;
-      if (!info || !info.ingress || !info.ingress_url) {
+      if (!info || !info.ingress_url) {
         this._zeigeHinweis(`Die App „${this._config.app}“ hat keine Weboberfläche über Ingress.`);
         return;
       }
@@ -118,6 +120,11 @@ class PebsAppSeiteCard extends HTMLElement {
       this._haltenTimer = window.setInterval(() => this._halteSitzung(), HALTEN_ALLE_MS);
     } catch (fehler) {
       if (lauf !== this._lauf) return;
+      if (fehler && fehler.code === "unauthorized") {
+        // Bleibt so, bis sich die Rechte ändern – deshalb kein neuer Versuch
+        this._zeigeHinweis(`Die App „${this._config.app}“ ist nur für Administratoren freigegeben.`);
+        return;
+      }
       const text = fehler && fehler.message ? fehler.message : String(fehler);
       this._zeigeHinweis(
         `Die App-Seite konnte nicht geöffnet werden (${text}). Neuer Versuch in wenigen Sekunden …`
@@ -145,7 +152,7 @@ class PebsAppSeiteCard extends HTMLElement {
   }
 
   async _neueSitzung() {
-    const antwort = await this._supervisor("post", "/ingress/session");
+    const antwort = await this._ingress("session", { slug: this._config.app });
     const sitzung = antwort && antwort.session;
     if (!sitzung) throw new Error("keine Ingress-Sitzung erhalten");
     document.cookie =
@@ -159,7 +166,7 @@ class PebsAppSeiteCard extends HTMLElement {
     if (!this._haltenTimer || !this._hass) return;
     if (this._sitzung) {
       try {
-        await this._supervisor("post", "/ingress/validate_session", { session: this._sitzung });
+        await this._ingress("validate_session", { session: this._sitzung });
         return;
       } catch (fehler) {
         // Sitzung abgelaufen – unten wird eine neue geöffnet
@@ -177,10 +184,8 @@ class PebsAppSeiteCard extends HTMLElement {
     }
   }
 
-  _supervisor(method, endpoint, data) {
-    const nachricht = { type: "supervisor/api", endpoint, method };
-    if (data) nachricht.data = data;
-    return this._hass.callWS(nachricht);
+  _ingress(befehl, daten) {
+    return this._hass.callWS({ type: `supervisor/ingress/${befehl}`, ...daten });
   }
 
   _zeigeSeite(info) {

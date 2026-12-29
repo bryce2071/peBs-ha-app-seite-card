@@ -80,26 +80,29 @@ function machHass(optionen = {}) {
     gueltig,
     callWS: async (msg) => {
       aufrufe.push(JSON.parse(JSON.stringify(msg)));
-      assert.strictEqual(msg.type, "supervisor/api");
-      if (msg.endpoint === "/addons/49686a9f_evcc/info" && msg.method === "get") {
+      if (optionen.gesperrt) throw { code: "unauthorized", message: "Unauthorized" };
+      if (msg.type === "supervisor/ingress/info") {
+        assert.deepStrictEqual(Object.keys(msg), ["type", "slug"]);
+        assert.strictEqual(msg.slug, "49686a9f_evcc");
         return {
           name: "evcc",
-          ingress: true,
-          ingress_url: "/api/hassio_ingress/TOKEN/",
+          slug: "49686a9f_evcc",
+          version: "1.0.0",
+          ingress_url: optionen.ohneSeite ? null : "/api/hassio_ingress/TOKEN/",
           state: optionen.zustand || "started",
         };
       }
-      if (msg.endpoint === "/ingress/session" && msg.method === "post") {
-        if (optionen.sitzungKaputt) throw new Error("Verbindung weg");
+      if (msg.type === "supervisor/ingress/session") {
+        assert.deepStrictEqual(msg, { type: "supervisor/ingress/session", slug: "49686a9f_evcc" });
         const s = `sitzung${++nr}`;
         gueltig.add(s);
         return { session: s };
       }
-      if (msg.endpoint === "/ingress/validate_session" && msg.method === "post") {
-        if (!gueltig.has(msg.data.session)) throw new Error("401");
+      if (msg.type === "supervisor/ingress/validate_session") {
+        if (!gueltig.has(msg.session)) throw { code: "unknown_error", message: "Ingress session is not valid" };
         return null;
       }
-      throw new Error(`unerwartet: ${msg.method} ${msg.endpoint}`);
+      throw new Error(`unerwartet: ${msg.type}`);
     },
   };
 }
@@ -126,13 +129,13 @@ function machHass(optionen = {}) {
   // 3) Weitere hass-Updates starten nichts neu
   karte.hass = hass; karte.hass = hass;
   await warte();
-  assert.strictEqual(hass.aufrufe.filter((a) => a.endpoint === "/ingress/session").length, 1);
+  assert.strictEqual(hass.aufrufe.filter((a) => a.type === "supervisor/ingress/session").length, 1);
 
   // 4) Intervall bestätigt die Sitzung
   const [halteId, halte] = [...timer.intervalle.entries()][0];
   assert.strictEqual(halte.ms, 60000);
   halte.fn(); await warte(); await warte();
-  assert.deepStrictEqual(hass.aufrufe.at(-1), { type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session: "sitzung1" } });
+  assert.deepStrictEqual(hass.aufrufe.at(-1), { type: "supervisor/ingress/validate_session", session: "sitzung1" });
 
   // 5) Abgelaufene Sitzung -> neue Sitzung + neues Cookie
   hass.gueltig.clear();
@@ -180,6 +183,24 @@ function machHass(optionen = {}) {
   k3.hass = machHass();
   await warte(); await warte();
   assert.strictEqual(k3.shadowRoot.iframe.src, "/api/hassio_ingress/TOKEN/unterseite");
+
+  // 11) Nur für Administratoren freigegeben -> klarer Hinweis, kein neuer Versuch
+  const k4 = new Karte();
+  k4.setConfig({ app: "49686a9f_evcc" });
+  k4.isConnected = true;
+  timer.timeouts.clear();
+  k4.hass = machHass({ gesperrt: true });
+  await warte(); await warte();
+  assert.match(k4.shadowRoot.hinweis.textContent, /nur für Administratoren/);
+  assert.strictEqual(timer.timeouts.size, 0, "versucht es trotz fehlender Rechte erneut");
+
+  // 12) App ohne Weboberfläche -> Hinweis
+  const k5 = new Karte();
+  k5.setConfig({ app: "49686a9f_evcc" });
+  k5.isConnected = true;
+  k5.hass = machHass({ ohneSeite: true });
+  await warte(); await warte();
+  assert.match(k5.shadowRoot.hinweis.textContent, /keine Weboberfläche/);
 
   console.log("Alle Prüfungen bestanden");
 })().catch((e) => { console.error("FEHLER:", e); process.exit(1); });
