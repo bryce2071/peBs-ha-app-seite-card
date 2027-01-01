@@ -1,5 +1,5 @@
 /*
- * peBs App-Seite (pebs-app-seite-card) – Version 1.0.1
+ * peBs App-Seite (pebs-app-seite-card) – Version 1.1.0
  *
  * Zeigt die Weboberfläche einer Home-Assistant-App (z. B. evcc) als Karte,
  * am besten in einer Panel-Ansicht (ein Tab, der die ganze Fläche nutzt).
@@ -18,7 +18,7 @@
  *   pfad: ""             # optional: Unterseite innerhalb der App
  */
 
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const KARTEN_TYP = "pebs-app-seite-card";
 const HALTEN_ALLE_MS = 60 * 1000; // Home Assistant bestätigt die Sitzung ebenfalls jede Minute
 const NEUER_VERSUCH_MS = 10 * 1000;
@@ -36,7 +36,77 @@ const STIL = `
   .hinweis { margin: auto; padding: 24px; text-align: center; color: var(--secondary-text-color); }
 `;
 
+// ------------------------------------------------------------------ Felder im Karten-Editor (gleich in allen peBs-Karten)
+// Macht alle Einstellungen einer Karte im Editor von Home Assistant als Felder änderbar, ohne Code. Karten geben
+// PebsFelder.form([...]) in getConfigForm() zurück, Zeilen einer Entitäten-Karte PebsFelder.element([...]) in getConfigElement()
+// (dort kennt Home Assistant getConfigForm nicht). Lange Listen immer ans Ende, Überschriften und Farben nach oben.
+// Keine Listen in Listen: Home Assistant öffnet je Eintrag ein Fenster, ein zweites darin geht nicht zuverlässig.
+class PebsFelder {
+  static feld(name, label, selector, hilfe = "", mehr = {}) { return { name, label, selector, hilfe, ...mehr }; }
+  static text(name, label, hilfe, mehr) { return PebsFelder.feld(name, label, { text: {} }, hilfe, mehr); }
+  static langtext(name, label, hilfe) { return PebsFelder.feld(name, label, { text: { multiline: true } }, hilfe); }
+  static texte(name, label, hilfe) { return PebsFelder.feld(name, label, { text: { multiple: true } }, hilfe); }
+  static zahl(name, label, min, max, einheit, hilfe, step = 1) {
+    return PebsFelder.feld(name, label, { number: { min, max, step, mode: "box", ...(einheit ? { unit_of_measurement: einheit } : {}) } }, hilfe);
+  }
+  static schalter(name, label, hilfe) { return PebsFelder.feld(name, label, { boolean: {} }, hilfe); }
+  static symbol(name, label) { return PebsFelder.feld(name, label, { icon: {} }); }
+  static entitaet(name, label, domain, hilfe, mehr) {
+    return PebsFelder.feld(name, label, { entity: domain ? { filter: { domain } } : {} }, hilfe, mehr);
+  }
+  static wahl(name, label, werte, hilfe, mehr = {}) {
+    return PebsFelder.feld(name, label, { select: { mode: "dropdown", options: werte.map(([value, text]) => ({ value: String(value), label: text })), ...mehr } }, hilfe);
+  }
+  static liste(name, label, titel, zweite, felder, hilfe) {
+    const fields = Object.fromEntries(felder.map((f) => [f.name, { label: f.label, selector: f.selector, ...(f.required ? { required: true } : {}) }]));
+    return PebsFelder.feld(name, label, { object: { multiple: true, label_field: titel, ...(zweite ? { description_field: zweite } : {}), fields } }, hilfe);
+  }
+  // Aufklappbare Gruppe; mit name liegen die Werte darin unter diesem Namen, sonst direkt in der Karte
+  static gruppe(name, title, icon, schema, offen = false) {
+    return { name: name || title, type: "expandable", title, icon, expanded: offen, schema, ...(name ? {} : { flatten: true }) };
+  }
+  static form(schema) {
+    return { schema, computeLabel: (s) => s.label || s.title || s.name, computeHelper: (s) => s.hilfe || "" };
+  }
+  // Geleerte Felder kommen als undefined – sie sollen den Standard der Karte nicht überschreiben
+  static sauber(c) { return Object.fromEntries(Object.entries(c || {}).filter(([, w]) => w !== undefined && w !== null)); }
+  static element(schema) {
+    if (!customElements.get("pebs-felder-editor")) customElements.define("pebs-felder-editor", class extends HTMLElement {
+      set hass(h) { this._h = h; if (this._f) this._f.hass = h; }
+      setConfig(c) {
+        this._c = c;
+        if (!this._f) {
+          const f = (this._f = document.createElement("ha-form"));
+          Object.assign(f, this.felder);
+          f.addEventListener("value-changed", (ev) => {
+            ev.stopPropagation();
+            this._c = { ...this._c, ...ev.detail.value };
+            for (const k of Object.keys(this._c)) if (this._c[k] === undefined) delete this._c[k];
+            f.data = this._c;
+            this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._c }, bubbles: true, composed: true }));
+          });
+          this.appendChild(f);
+        }
+        this._f.hass = this._h;
+        this._f.data = c;
+      }
+    });
+    const e = document.createElement("pebs-felder-editor");
+    e.felder = PebsFelder.form(schema);
+    return e;
+  }
+}
+// ------------------------------------------------------------------ Ende „Felder im Karten-Editor“
+
 class PebsAppSeiteCard extends HTMLElement {
+  static getConfigForm() {
+    const F = PebsFelder;
+    return F.form([
+      F.text("app", "Kennung der App", "Steht in der Adresse der App-Seite (Einstellungen → Apps → App öffnen), z. B. 49686a9f_evcc.", { required: true }),
+      F.text("pfad", "Unterseite in der App", "Leer = Startseite der App."),
+    ]);
+  }
+
   constructor() {
     super();
     this.attachShadow({ mode: "open" });

@@ -13,6 +13,8 @@ Seitenleiste macht. Das klappt im Heimnetz, über VPN und über Nabu Casa, auch 
 panel view. The card opens and keeps alive its own ingress session, so there is no "401: Unauthorized"
 and no need for the app's sidebar entry. German user interface.*
 
+Alle Einstellungen der Karte lassen sich ab 1.1.0 im Karten-Editor von Home Assistant in Feldern ändern.
+
 ## Installation
 
 1. **Einstellungen → Marketplace → Über Link hinzufügen** und
